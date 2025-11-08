@@ -1,0 +1,341 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Input Console | Kirkuk Live Results{% endblock %}
+{% block content %}
+<style>
+#station-select:disabled {
+  background-color: #f8fafc;
+  color: #94a3b8;
+}
+#station-select option.reported-option {
+  color: #047857;
+  font-weight: 600;
+}
+</style>
+<div class="space-y-6">
+  <div class="space-y-6">
+    <section class="bg-white rounded-2xl shadow p-6 space-y-4">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <p class="text-xs uppercase text-slate-400 tracking-[0.2em]">Step 1</p>
+          <h2 class="text-2xl font-semibold text-slate-900">اختر المدرسة / المحطة</h2>
+          <p class="text-sm text-slate-500">اكتب رمز المدرسة ثم اختر رقم المحطة من القائمة.</p>
+        </div>
+      </div>
+      <div class="flex flex-col gap-3 md:flex-row">
+        <form id="station-form" class="md:flex-1" hx-get="{% url 'station-lookup' %}" hx-target="#station-card" hx-trigger="keyup change delay:400ms" hx-indicator="#station-spinner">
+          <label class="block text-sm font-medium text-slate-600 mb-1">رمز المدرسة</label>
+          <input id="station-input" type="text" name="station_code" placeholder="مثال: 138101" class="w-full rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500" autocomplete="off" />
+        </form>
+        <div class="md:w-48">
+          <label class="block text-sm font-medium text-slate-600 mb-1">المحطة</label>
+          <select id="station-select" class="w-full rounded-xl border-slate-300 focus:ring-indigo-500 focus:border-indigo-500" disabled>
+            <option value="">اختر مدرسة أولاً</option>
+          </select>
+        </div>
+      </div>
+      <div id="station-spinner" class="htmx-indicator text-sm text-slate-500">...جاري جلب بيانات المدرسة</div>
+      <div id="station-card">
+        {% include "results/partials/station_card.html" with station=None center=None error="ابدأ بالكتابة لعرض بطاقة المدرسة" %}
+      </div>
+    </section>
+
+    <section class="bg-white rounded-2xl shadow p-6 space-y-4">
+      <div>
+        <p class="text-xs uppercase text-slate-400 tracking-[0.2em]">Step 2</p>
+        <h2 class="text-2xl font-semibold text-slate-900">إضافة القوائم</h2>
+        <p class="text-sm text-slate-500">بعد اختيار المحطة، أضف القوائم واحدة تلو الأخرى وسيتم إنشاء جدول لكل قائمة.</p>
+      </div>
+      <div id="list-panels" class="space-y-6">
+        <p id="list-panels-empty" class="text-slate-400 text-sm">اختر المحطة ثم أضف رقم القائمة لعرض الجدول هنا.</p>
+      </div>
+      <form
+        id="list-add-form"
+        class="flex flex-wrap gap-3 items-end pt-2 border-t border-dashed border-slate-200 mt-4"
+        hx-post="{% url 'list-panel-add' %}"
+        hx-target="#list-panels"
+        hx-swap="beforeend"
+        hx-trigger="submit"
+        hx-on="htmx:afterSwap:this.reset()"
+      >
+        <input type="hidden" id="list-add-station-code" name="station_code" value="">
+        <div class="flex-1 min-w-[200px]">
+          <label class="block text-sm font-medium text-slate-600 mb-1">أضف قائمة جديدة</label>
+          <input id="list-add-input" type="number" name="list_number" min="1" class="w-full rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500" placeholder="مثال: 229" required />
+          <p class="text-xs text-slate-400 mt-1">اكتب الرقم واضغط Enter لتظهر أسفل الجداول الحالية.</p>
+        </div>
+        <input type="submit" class="hidden" value="إضافة" />
+      </form>
+      <div id="list-add-errors" class="text-sm text-rose-600"></div>
+      <div class="pt-4">
+        <button type="button" id="final-upload" class="w-full py-4 rounded-2xl bg-slate-900 text-white text-lg font-semibold">رفع النتيجة</button>
+      </div>
+    </section>
+  </div>
+</div>
+{% endblock %}
+{% block extra_scripts %}
+<script>
+  let focusIntent = null;
+  let pendingListAddition = null;
+
+  function setFocusIntent(listNumber, target) {
+    focusIntent = { listNumber: listNumber ? String(listNumber) : null, target };
+  }
+
+  function focusStationInput() {
+    const stationInput = document.getElementById('station-input');
+    if (stationInput) {
+      stationInput.focus();
+      if (typeof stationInput.select === 'function') {
+        stationInput.select();
+      }
+    }
+  }
+
+  function focusAddListInput() {
+    const listInput = document.getElementById('list-add-input');
+    if (listInput) {
+      listInput.focus();
+      if (typeof listInput.select === 'function') {
+        listInput.select();
+      }
+      return true;
+    }
+    return false;
+  }
+
+  function applyFocusIntent() {
+    if (!focusIntent) {
+      return;
+    }
+    if (focusIntent.target === 'list-add') {
+      if (focusAddListInput()) {
+        focusIntent = null;
+      }
+      return;
+    }
+    const listNumber = focusIntent.listNumber;
+    if (!listNumber) {
+      focusIntent = null;
+      return;
+    }
+    const panel = document.getElementById(`list-panel-${listNumber}`);
+    if (!panel) {
+      return;
+    }
+    let selector = null;
+    switch (focusIntent.target) {
+      case 'list-votes':
+        selector = 'form[data-form-type="list"] input[name="votes"]';
+        break;
+      case 'candidate-sequence':
+        selector = `#candidate-form-${listNumber} input[name="candidate_sequence"]`;
+        break;
+      case 'candidate-votes':
+        selector = `#candidate-form-${listNumber} input[name="votes"]`;
+        break;
+      default:
+        selector = null;
+    }
+    if (!selector) {
+      focusIntent = null;
+      return;
+    }
+    const el = panel.querySelector(selector);
+    if (el) {
+      el.focus();
+      if (typeof el.select === 'function') {
+        el.select();
+      }
+      focusIntent = null;
+    }
+  }
+
+  function wireCandidateSequenceInputs(root = document) {
+    root.querySelectorAll('[data-role="candidate-sequence"]').forEach((input) => {
+      if (input.dataset.seqWired === '1') {
+        return;
+      }
+      input.dataset.seqWired = '1';
+      input.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') {
+          return;
+        }
+        event.preventDefault();
+        const form = input.closest('form');
+        if (!form) return;
+        const votes = form.querySelector('input[name="votes"]');
+        if (votes) {
+          votes.focus();
+          if (typeof votes.select === 'function') {
+            votes.select();
+          }
+        }
+        const listNumber = form.dataset.listNumber;
+        if (listNumber) {
+          setFocusIntent(listNumber, 'candidate-votes');
+        }
+        input.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    });
+  }
+
+  function wireAutoForms(root = document) {
+    root.querySelectorAll('.auto-save-form').forEach((form) => {
+      if (form.dataset.enterWired === '1') return;
+      form.dataset.enterWired = '1';
+      form.addEventListener('keydown', (event) => {
+        if (event.key !== 'Enter') return;
+        const fieldName = form.dataset.enterField;
+        if (event.target.name !== fieldName) return;
+        event.preventDefault();
+        const type = form.dataset.formType;
+        const listNumber = form.dataset.listNumber;
+        const value = (event.target.value || '').trim();
+        if (!value) return;
+        if (type === 'list') {
+          setFocusIntent(listNumber, 'candidate-sequence');
+        } else if (type === 'candidate-existing') {
+          setFocusIntent(listNumber, 'candidate-sequence');
+        } else if (type === 'candidate-new') {
+          setFocusIntent(listNumber, 'candidate-sequence');
+        }
+        form.requestSubmit();
+      });
+    });
+    wireCandidateSequenceInputs(root);
+  }
+
+  function initListAddGuard() {
+    const listForm = document.getElementById('list-add-form');
+    const errorBox = document.getElementById('list-add-errors');
+    if (!listForm) {
+      return;
+    }
+    listForm.addEventListener('submit', function (event) {
+      const stationInput = document.getElementById('list-add-station-code');
+      const stationCode = stationInput ? stationInput.value.trim() : '';
+      if (!stationCode) {
+        event.preventDefault();
+        if (errorBox) {
+          errorBox.textContent = 'اختر المحطة أولاً قبل إضافة أي قائمة.';
+        }
+        return;
+      }
+      const listNumber = (this.list_number.value || '').trim();
+      if (!listNumber) {
+        event.preventDefault();
+        return;
+      }
+      if (document.getElementById(`list-panel-${listNumber}`)) {
+        event.preventDefault();
+        if (errorBox) {
+          errorBox.textContent = 'هذه القائمة مضافة بالفعل لهذه المحطة.';
+        }
+        document.getElementById(`list-panel-${listNumber}`).scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (errorBox) {
+        errorBox.textContent = '';
+        pendingListAddition = listNumber;
+        setFocusIntent(listNumber, 'list-votes');
+      }
+    });
+  }
+
+  function handlePlusShortcut() {
+    const active = document.activeElement;
+    if (active && active.classList.contains('list-votes-input')) {
+      const form = active.closest('form');
+      if (!form) return;
+      if (!(active.value || '').trim()) return;
+      setFocusIntent(null, 'list-add');
+      form.requestSubmit();
+    } else {
+      focusAddListInput();
+    }
+  }
+
+  function handleMinusShortcut() {
+    const finalBtn = document.getElementById('final-upload');
+    if (finalBtn) {
+      finalBtn.click();
+    }
+  }
+
+  function resetEntryUI() {
+    pendingListAddition = null;
+    focusIntent = null;
+    const listPanels = document.getElementById('list-panels');
+    if (listPanels) {
+      listPanels.innerHTML = '<p id="list-panels-empty" class="text-slate-400 text-sm">اختر المحطة ثم أضف رقم القائمة لعرض الجدول هنا.</p>';
+    }
+    const errorBox = document.getElementById('list-add-errors');
+    if (errorBox) {
+      errorBox.textContent = '';
+    }
+    const listForm = document.getElementById('list-add-form');
+    if (listForm) {
+      listForm.reset();
+    }
+    focusAddListInput();
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    focusStationInput();
+    const stationInput = document.getElementById('station-input');
+    if (stationInput) {
+      stationInput.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          focusAddListInput();
+        }
+      });
+    }
+    initListAddGuard();
+    wireAutoForms();
+    const finalBtn = document.getElementById('final-upload');
+    if (finalBtn) {
+      finalBtn.addEventListener('click', () => {
+        document.querySelectorAll('.auto-save-form').forEach((form) => {
+          const fieldName = form.dataset.enterField;
+          if (fieldName) {
+            const input = form.querySelector(`[name="${fieldName}"]`);
+            if (input && String(input.value).trim() === '') {
+              return;
+            }
+          }
+          form.requestSubmit();
+        });
+        setTimeout(resetEntryUI, 800);
+      });
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === '+') {
+      event.preventDefault();
+      handlePlusShortcut();
+    } else if (event.key === '-') {
+      event.preventDefault();
+      handleMinusShortcut();
+    }
+  });
+
+  document.body.addEventListener('htmx:afterSwap', (event) => {
+    if (!event.target) {
+      return;
+    }
+    const targetId = event.target.id || '';
+    if (targetId === 'list-panels' || targetId.startsWith('list-panel-')) {
+      wireAutoForms(event.target);
+      if (pendingListAddition) {
+        setFocusIntent(pendingListAddition, 'list-votes');
+        pendingListAddition = null;
+      }
+      applyFocusIntent();
+    } else if (targetId === 'station-card') {
+      applyFocusIntent();
+    }
+  });
+</script>
+{% endblock %}

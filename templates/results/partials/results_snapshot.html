@@ -1,0 +1,68 @@
+{% load humanize %}
+<section class="grid gap-6 lg:grid-cols-2">
+  <div class="bg-white rounded-2xl shadow p-6">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="text-xl font-semibold text-slate-800">قوائم كركوك</h2>
+        <p class="text-sm text-slate-500">محدث تلقائياً كل 10 ثوانٍ</p>
+      </div>
+      <span class="text-sm font-semibold text-emerald-600">إجمالي الأصوات: {{ summary.grand_total|default:0|intcomma }}</span>
+    </div>
+    <div class="overflow-x-auto">
+      <table class="min-w-full text-sm">
+        <thead>
+          <tr class="text-left text-slate-500 uppercase text-xs">
+            <th class="py-2">#</th>
+            <th class="py-2">القائمة</th>
+            <th class="py-2 text-right">الأصوات</th>
+            <th class="py-2 text-right">الحصة</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for row in summary.list_totals %}
+          <tr>
+            <td class="py-3 font-semibold text-slate-900">{{ row.list_number }}</td>
+            <td class="py-3">
+              <p class="font-semibold">{{ row.name }}</p>
+              <p class="text-xs text-slate-500">{{ row.nomination_type }}</p>
+            </td>
+            <td class="py-3 text-right font-semibold">{{ row.total_votes|intcomma }}</td>
+            <td class="py-3 text-right text-slate-500">{{ row.share|floatformat:1 }}%</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="4" class="py-4 text-center text-slate-400">لا توجد نتائج بعد.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow p-6">
+    <div class="flex items-center justify-between mb-4">
+      <div>
+        <h2 class="text-xl font-semibold text-slate-800">أعلى المرشحين</h2>
+        <p class="text-sm text-slate-500">استناداً إلى بيانات المحطات المرسلة</p>
+      </div>
+    </div>
+    <div class="space-y-4">
+      {% for row in summary.candidate_totals %}
+      <div class="border border-slate-100 rounded-xl p-4">
+        <div class="flex justify-between text-sm">
+          <div>
+            <p class="font-semibold text-slate-800">{{ row.full_name }}</p>
+            <p class="text-xs text-slate-500">قائمة {{ row.list_number }} - {{ row.list_name }}</p>
+          </div>
+          <span class="font-semibold">{{ row.total_votes|intcomma }} صوت</span>
+        </div>
+        <div class="mt-2 w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+          <div class="h-full bg-emerald-500" style="width: {{ row.share }}%"></div>
+        </div>
+      </div>
+      {% empty %}
+      <p class="text-center text-slate-400">في انتظار نتائج المرشحين.</p>
+      {% endfor %}
+    </div>
+  </div>
+</section>

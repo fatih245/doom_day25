@@ -1,0 +1,24 @@
+{% if centers %}
+<div class="space-y-3">
+  {% for center in centers %}
+  <div class="border border-slate-200 rounded-xl p-3 bg-slate-50">
+    <p class="font-semibold text-slate-800">مركز تسجيل {{ center.registration_center_name }} ({{ center.code }})</p>
+    <p class="text-xs text-slate-500 mb-2">{{ center.address }}</p>
+    <ul class="grid gap-1 sm:grid-cols-2">
+      {% for station in center.stations.all %}
+      <li class="text-sm text-slate-700 flex justify-between">
+        <span>{{ station.code }}</span>
+        <span class="text-slate-500">{{ center.name }}</span>
+      </li>
+      {% empty %}
+      <li class="text-slate-400 text-sm">لا يوجد محطات مرتبطة.</li>
+      {% endfor %}
+    </ul>
+  </div>
+  {% endfor %}
+</div>
+{% elif registration_code %}
+<p class="text-sm text-rose-500">لا يوجد مراكز بهذا الرمز.</p>
+{% else %}
+<p class="text-sm text-slate-400">أدخل رمز التسجيل لرؤية المحطات المتاحة.</p>
+{% endif %}

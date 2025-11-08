@@ -1,0 +1,192 @@
+{% extends "base.html" %}
+{% load humanize %}
+{% block title %}Dashboard | Kirkuk Live Results{% endblock %}
+{% block header_status %}
+<div class="bg-slate-900 border-t border-slate-800">
+  <div class="max-w-7xl mx-auto px-4 py-2">
+    <p class="text-xs text-slate-200 mb-1">يعاد تحميل البيانات دون تدخل · تحديث تلقائي كل 10 ثوانٍ</p>
+    <div class="h-1 w-full bg-slate-700/70 rounded-full overflow-hidden">
+      <div class="auto-refresh-bar h-full bg-lime-400/90"></div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block content %}
+<style>
+@keyframes refreshProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+.auto-refresh-bar {
+  transform-origin: left;
+  animation: refreshProgress 10s linear infinite;
+}
+</style>
+
+<section class="grid gap-6 md:grid-cols-3 mb-8">
+  <div class="bg-white rounded-2xl shadow p-5">
+    <p class="text-xs uppercase text-slate-400">المحطات التي رفعت النتائج</p>
+    <div class="flex items-end gap-3">
+      <p class="text-4xl font-semibold text-emerald-600">{{ stations_reporting|intcomma }}</p>
+      <p class="text-lg text-slate-400">من {{ total_stations|intcomma }}</p>
+    </div>
+    <div class="mt-3">
+      <div class="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
+        <div class="h-full bg-emerald-500" style="width: {{ progress_pct }}%"></div>
+      </div>
+      <p class="text-xs text-slate-500 mt-1">{{ progress_pct|floatformat:1 }}% مكتمل</p>
+    </div>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5">
+    <p a class="text-xs uppercase text-slate-400">إجمالي أصوات القوائم</p>
+    <p class="text-4xl font-semibold text-slate-900">{{ summary.grand_total|intcomma }}</p>
+    <p class="text-sm text-slate-500 mt-1">تحديث مباشر لكل الأصوات المسجلة</p>
+  </div>
+  <div class="bg-white rounded-2xl shadow p-5">
+    <p class="text-xs uppercase text-slate-400">عدد القوائم المتتبعة</p>
+    <p class="text-4xl font-semibold text-slate-900">{{ list_leaderboard|length }}</p>
+    <p class="text-sm text-slate-500 mt-1">أكثر القوائم نشاطاً في آخر البيانات</p>
+  </div>
+</section>
+
+<section class="grid gap-6 lg:grid-cols-3 mt-10">
+  <div class="bg-white rounded-2xl shadow p-6">
+    <h3 class="text-lg font-semibold text-slate-900 mb-4">الفائزون حسب الأصوات</h3>
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-100 text-xs text-slate-500 uppercase">
+        <tr>
+          <th class="py-2 text-left">المرشح</th>
+          <th class="py-2 text-center">القائمة</th>
+          <th class="py-2 text-right">الأصوات</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for row in candidate_leaderboard %}
+        <tr>
+          <td class="py-2">
+            <p class="font-semibold text-slate-900">{{ row.candidate__full_name }}</p>
+            <p class="text-xs text-slate-500">#{{ row.candidate__sequence_number }}</p>
+          </td>
+          <td class="py-2 text-center text-slate-700">#{{ row.candidate__election_list__list_number }}</td>
+          <td class="py-2 text-right font-semibold text-indigo-600">{{ row.total_votes|default:0|intcomma }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="3" class="py-4 text-center text-slate-400">لا توجد بيانات مرشحين بعد.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow p-6">
+    <h3 class="text-lg font-semibold text-slate-900 mb-4">القوائم الأبرز الآن</h3>
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-100 text-xs text-slate-500 uppercase">
+        <tr>
+          <th class="py-2 text-center w-16">#</th>
+          <th class="py-2 text-left">القائمة</th>
+          <th class="py-2 text-right w-24">الأصوات</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for row in list_leaderboard|slice:":8" %}
+        <tr>
+          <td class="py-2 text-center font-semibold text-slate-900">{{ row.list_number }}</td>
+          <td class="py-2">
+            <p class="font-semibold text-slate-900">{{ row.name }}</p>
+            <p class="text-xs text-slate-500">{{ row.nomination_type }}</p>
+          </td>
+          <td class="py-2 text-right font-semibold text-emerald-600">{{ row.total_votes|intcomma }}</td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="3" class="py-4 text-center text-slate-400">لا توجد بيانات.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="bg-white rounded-2xl shadow p-6">
+    <h3 class="text-lg font-semibold text-slate-900 mb-4">مراكز الاقتراع / المدراس</h3>
+    <table class="min-w-full text-sm">
+      <thead class="bg-slate-100 text-xs text-slate-500 uppercase">
+        <tr>
+          <th class="py-2 text-left">المركز</th>
+          <th class="py-2 text-center w-20">المحطات</th>
+          <th class="py-2 text-center w-24">المكتمل</th>
+        </tr>
+      </thead>
+      <tbody class="divide-y divide-slate-100">
+        {% for center in schools_breakdown %}
+        <tr>
+          <td class="py-2">
+            <p class="font-semibold text-slate-900">{{ center.name }}</p>
+            <p class="text-xs text-slate-500">{{ center.district_name }}</p>
+          </td>
+          <td class="py-2 text-center font-semibold text-slate-700">{{ center.total_stations }}</td>
+          <td class="py-2 text-center">
+            <span class="text-emerald-600 font-semibold">{{ center.reported_stations }}</span>
+            <span class="text-slate-400 text-xs">/{{ center.total_stations }}</span>
+          </td>
+        </tr>
+        {% empty %}
+        <tr>
+          <td colspan="3" class="py-4 text-center text-slate-400">لا توجد بيانات مدارس بعد.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
+
+{% block extra_scripts %}
+<script>
+(function () {
+  function restartBar() {
+    const bar = document.querySelector('.auto-refresh-bar');
+    if (!bar) return;
+    bar.style.animation = 'none';
+    bar.offsetHeight;
+    bar.style.animation = '';
+  }
+
+  function setupDashboardAutoRefresh() {
+    const panel = document.getElementById('live-results');
+    if (!panel || typeof window.htmx === 'undefined') {
+      return;
+    }
+    const url = panel.getAttribute('hx-get');
+    const interval = parseInt(panel.dataset.refreshInterval || '10000', 10);
+    if (!url) {
+      return;
+    }
+    if (window.dashboardRefreshTimer) {
+      clearInterval(window.dashboardRefreshTimer);
+    }
+    const doFetch = () => {
+      window.htmx.ajax('GET', url, { target: panel });
+      restartBar();
+    };
+    doFetch();
+    window.dashboardRefreshTimer = setInterval(doFetch, interval);
+  }
+
+  document.addEventListener('DOMContentLoaded', () => {
+    setupDashboardAutoRefresh();
+  });
+
+  document.body.addEventListener('htmx:afterSwap', (event) => {
+    if (event.target && event.target.id === 'live-results') {
+      setupDashboardAutoRefresh();
+    }
+  });
+})();
+</script>
+{% endblock %}

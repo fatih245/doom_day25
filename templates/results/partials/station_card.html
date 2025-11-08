@@ -1,0 +1,49 @@
+{% load humanize %}
+{% load results_extras %}
+<div hx-swap-oob="outerHTML:#list-add-station-code">
+  <input type="hidden" id="list-add-station-code" name="station_code" value="{% if station %}{{ station|station_code }}{% elif center %}{{ center.code }}{% else %}{% endif %}">
+</div>
+{% if station_options_html %}
+<div hx-swap-oob="innerHTML:#station-select">
+  <option value="">اختر محطة</option>
+  {{ station_options_html|safe }}
+</div>
+{% else %}
+<div hx-swap-oob="innerHTML:#station-select">
+  <option value="">اختر مدرسة أولاً</option>
+</div>
+{% endif %}
+<div hx-swap-oob="innerHTML:#list-add-errors"></div>
+<div hx-swap-oob="innerHTML:#list-panels">
+  {% if list_panels_html %}
+  {{ list_panels_html|safe }}
+  {% else %}
+  <p class="text-slate-400 text-sm">اختر المحطة ثم أضف رقم القائمة لعرض الجداول.</p>
+  {% endif %}
+</div>
+{% if station %}
+  <div class="rounded-xl border border-slate-100 p-4 space-y-2 bg-slate-50" data-station-code="{{ station.code }}">
+    <p class="text-sm text-slate-500">المحطة</p>
+    <p class="text-3xl font-bold text-emerald-600">{{ station|station_code }}</p>
+    {% if center %}
+    <p class="text-sm text-slate-600">{{ center.name }}</p>
+    <p class="text-sm text-slate-600">{{ center.address }}</p>
+    {% endif %}
+    <div class="hidden" data-station-options>
+      {{ station_options_html|safe }}
+    </div>
+  </div>
+{% elif center %}
+  <div class="rounded-xl border border-slate-100 p-4 space-y-2 bg-slate-50">
+    <p class="text-sm text-slate-500">المدرسة</p>
+    <p class="text-2xl font-semibold text-slate-900">{{ center.code }} · {{ center.name }}</p>
+    <p class="text-sm text-slate-600">{{ center.address }}</p>
+    <p class="text-sm text-slate-500">عدد المحطات: {{ center.station_count }}</p>
+    <p class="text-sm text-slate-400">اختر المحطة من القائمة المجاورة لإدخال النتائج.</p>
+    <div class="hidden" data-station-options>
+      {{ station_options_html|safe }}
+    </div>
+  </div>
+{% else %}
+  <div class="text-center text-slate-400">{{ error }}</div>
+{% endif %}

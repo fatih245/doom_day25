@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}User Management | Kirkuk Live Results{% endblock %}
+{% block content %}
+<div class="grid gap-8 lg:grid-cols-2">
+  <section class="bg-white rounded-2xl shadow p-6">
+    <h2 class="text-xl font-semibold text-slate-900 mb-4">إنشاء حساب جديد</h2>
+    <form method="post" class="space-y-4">
+      {% csrf_token %}
+      <div>
+        <label class="block text-sm font-medium text-slate-600 mb-1">اسم المستخدم</label>
+        <input type="text" name="username" value="{{ form.username.value|default_if_none:'' }}" class="w-full rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500" required />
+        {{ form.username.errors }}
+      </div>
+      <div class="grid gap-4 md:grid-cols-2">
+        <div>
+          <label class="block text-sm font-medium text-slate-600 mb-1">كلمة المرور</label>
+          <input type="password" name="password1" class="w-full rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500" required />
+        </div>
+        <div>
+          <label class="block text-sm font-medium text-slate-600 mb-1">تأكيد كلمة المرور</label>
+          <input type="password" name="password2" class="w-full rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500" required />
+        </div>
+      </div>
+      <div>
+        <label class="block text-sm font-medium text-slate-600 mb-1">الدور</label>
+        {% with selected=form.role.value|default:'VIEWER' %}
+        <select name="role" class="w-full rounded-xl border-slate-300 focus:ring-emerald-500 focus:border-emerald-500">
+          {% for value,label in form.fields.role.choices %}
+          <option value="{{ value }}" {% if selected == value %}selected{% endif %}>{{ label }}</option>
+          {% endfor %}
+        </select>
+        {% endwith %}
+      </div>
+      {% if form.non_field_errors %}
+      <div class="text-rose-500 text-sm">{{ form.non_field_errors }}</div>
+      {% endif %}
+      <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 text-white font-semibold">إنشاء الحساب</button>
+    </form>
+  </section>
+
+  <section class="bg-white rounded-2xl shadow p-6">
+    <h2 class="text-xl font-semibold text-slate-900 mb-4">المستخدمون الحاليون</h2>
+    <div class="overflow-x-auto max-h-[520px] pr-2">
+      <table class="min-w-full text-sm">
+        <thead>
+          <tr class="text-left text-slate-500 uppercase text-xs">
+            <th class="py-2">المستخدم</th>
+            <th class="py-2">الصلاحيات</th>
+            <th class="py-2">آخر دخول</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          {% for user in users %}
+          <tr>
+            <td class="py-3 font-semibold text-slate-800">
+              {{ user.username }}
+              {% if user.is_superuser %}
+              <span class="text-xs text-emerald-600 ml-2">Superuser</span>
+              {% endif %}
+            </td>
+            <td class="py-3 text-slate-600">
+              {% for group in user.groups.all %}
+              <span class="px-2 py-1 text-xs rounded-full bg-slate-100">{{ group.name }}</span>
+              {% empty %}
+              <span class="text-xs text-slate-400">No group</span>
+              {% endfor %}
+            </td>
+            <td class="py-3 text-slate-500">{{ user.last_login|default:"Never" }}</td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="3" class="py-4 text-center text-slate-400">لا يوجد مستخدمون حتى الآن.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </section>
+</div>
+{% endblock %}

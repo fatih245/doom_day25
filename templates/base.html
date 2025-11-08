@@ -1,0 +1,67 @@
+{% load static %}
+{% load results_extras %}
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{% block title %}Kirkuk Live Results{% endblock %}</title>
+    <script src="https://cdn.tailwindcss.com?plugins=forms,typography"></script>
+    <script src="https://unpkg.com/htmx.org@2.0.4"></script>
+    <script>
+      document.addEventListener('htmx:configRequest', function (event) {
+        const name = 'csrftoken';
+        const match = document.cookie
+          .split(';')
+          .map(function (item) {
+            return item.trim();
+          })
+          .find(function (item) {
+            return item.indexOf(name + '=') === 0;
+          });
+        if (match) {
+          event.detail.headers['X-CSRFToken'] = match.substring(name.length + 1);
+        }
+      });
+    </script>
+    <script src="{% static 'js/entry_station_select.js' %}"></script>
+  </head>
+  <body class="min-h-full">
+    <div class="bg-slate-900 text-white">
+      <div class="max-w-7xl mx-auto px-4 py-4 flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
+        <div>
+          <p class="text-xs uppercase tracking-widest text-slate-400">Kirkuk Elections</p>
+          <h1 class="text-2xl font-semibold">Live Results Console</h1>
+        </div>
+        {% if request.user.is_authenticated %}
+        <nav class="flex flex-wrap gap-2 text-sm md:text-base">
+          <a href="{% url 'dashboard' %}" class="px-3 py-1 rounded-full {% if request.resolver_match.url_name == 'dashboard' %}bg-emerald-500 text-white{% else %}bg-slate-800 text-slate-200{% endif %}">Dashboard</a>
+          {% if request.user|has_group:'Admin' or request.user|has_group:'Inputer' %}
+          <a href="{% url 'result-entry' %}" class="px-3 py-1 rounded-full {% if request.resolver_match.url_name == 'result-entry' %}bg-emerald-500 text-white{% else %}bg-slate-800 text-slate-200{% endif %}">Input</a>
+          {% endif %}
+          {% if request.user|has_group:'Admin' %}
+          <a href="{% url 'user-management' %}" class="px-3 py-1 rounded-full {% if request.resolver_match.url_name == 'user-management' %}bg-emerald-500 text-white{% else %}bg-slate-800 text-slate-200{% endif %}">Users</a>
+          {% endif %}
+          <a href="{% url 'logout' %}" class="px-3 py-1 rounded-full bg-rose-500 text-white">Logout</a>
+        </nav>
+        {% endif %}
+      </div>
+    </div>
+
+    {% block header_status %}{% endblock %}
+
+    <main class="max-w-7xl mx-auto px-4 py-8">
+      {% if messages %}
+      <div class="space-y-3 mb-6">
+        {% for message in messages %}
+        <div class="px-4 py-3 rounded-lg text-sm font-medium {% if message.tags == 'success' %}bg-emerald-50 text-emerald-700 border border-emerald-200{% elif message.tags == 'error' %}bg-rose-50 text-rose-600 border border-rose-200{% else %}bg-slate-100 text-slate-700 border border-slate-200{% endif %}">
+          {{ message }}
+        </div>
+        {% endfor %}
+      </div>
+      {% endif %}
+      {% block content %}{% endblock %}
+    </main>
+    {% block extra_scripts %}{% endblock %}
+  </body>
+</html>

@@ -1,0 +1,11 @@
+{% if stations %}
+{% for st in stations %}
+{% with code=st.polling_center.code %}
+<option value="{{ code }}-{{ st.number|stringformat:'02d' }}" class="{% if st.reported %}reported-option{% endif %}" {% if active_station and st.id == active_station.id %}selected{% endif %}>
+  {{ code }}-{{ st.number|stringformat:'02d' }}{% if st.reported %} ✓{% endif %}
+</option>
+{% endwith %}
+{% endfor %}
+{% else %}
+<option value="">لا توجد محطات لهذه المدرسة</option>
+{% endif %}

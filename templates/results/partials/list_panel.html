@@ -1,0 +1,168 @@
+{% load humanize %}
+{% load results_extras %}
+<div hx-swap-oob="innerHTML:#list-add-errors"></div>
+<div hx-swap-oob="delete:#list-panels-empty"></div>
+{% if station and election_list %}
+<div id="list-panel-{{ election_list.list_number }}" class="border border-slate-200 rounded-2xl bg-white shadow p-4 space-y-4">
+  <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+    <div>
+      <p class="text-xs uppercase text-slate-400">القائمة</p>
+      <h3 class="text-2xl font-semibold text-slate-900">#{{ election_list.list_number }} · {{ election_list.ballot_name }}</h3>
+      <p class="text-sm text-slate-500">{{ election_list.nomination_type }}</p>
+      <p class="text-xs text-slate-400 mt-1">المحطة: {{ station|station_code }}</p>
+    </div>
+    <form
+      class="auto-save-form flex flex-wrap items-center gap-3"
+      data-enter-field="votes"
+      data-form-type="list"
+      data-list-number="{{ election_list.list_number }}"
+      hx-post="{% url 'list-result-save' %}"
+      hx-target="#list-panel-{{ election_list.list_number }}"
+      hx-swap="outerHTML"
+    >
+      <input type="hidden" name="station_code" value="{{ station|station_code }}">
+      <input type="hidden" name="list_number" value="{{ election_list.list_number }}">
+      <div>
+        <label class="text-xs text-slate-500 block mb-1">أصوات القائمة</label>
+        <input
+          type="number"
+          name="votes"
+          min="0"
+          value="{% if result %}{{ result.votes }}{% endif %}"
+          class="list-votes-input rounded-lg border-slate-300 focus:ring-emerald-500 focus:border-emerald-500"
+          placeholder="0"
+        />
+        <p class="text-xs text-slate-400 mt-1">اضغط Enter لحفظ نتيجة القائمة.</p>
+      </div>
+      <button type="submit" class="hidden">حفظ</button>
+    </form>
+  </div>
+
+  {% if errors %}
+  <div class="p-3 rounded-lg bg-rose-50 border border-rose-200 text-sm text-rose-600">
+    {% if errors.items %}
+      <ul class="list-disc ms-5 space-y-1">
+        {% for field, field_errors in errors.items %}
+          {% for error in field_errors %}
+          <li>{{ error }}</li>
+          {% endfor %}
+        {% endfor %}
+      </ul>
+    {% else %}
+      {{ errors }}
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div class="space-y-3">
+    <div class="border border-slate-100 rounded-2xl overflow-hidden">
+      <table class="min-w-full text-sm">
+        <thead class="bg-yellow-200/80 text-slate-900">
+          <tr>
+            <th class="py-2 text-center w-20">رقم</th>
+            <th class="py-2 text-left">اسم المرشح</th>
+            <th class="py-2 text-center w-48">الأصوات / تعديل</th>
+          </tr>
+        </thead>
+        <tbody class="bg-white divide-y divide-slate-100">
+          {% for row in saved_candidates %}
+          <tr>
+            <td class="py-2 text-center font-semibold text-slate-800">{{ row.candidate.sequence_number }}</td>
+            <td class="py-2">
+              <p class="font-semibold text-slate-900">{{ row.candidate.full_name }}</p>
+            </td>
+            <td class="py-2">
+              <form
+                class="auto-save-form flex items-center justify-center gap-2"
+                data-enter-field="votes"
+                data-form-type="candidate-existing"
+                data-list-number="{{ election_list.list_number }}"
+                hx-post="{% url 'candidate-result-save' %}"
+                hx-target="#list-panel-{{ election_list.list_number }}"
+                hx-swap="outerHTML"
+              >
+                <input type="hidden" name="station_code" value="{{ station|station_code }}">
+                <input type="hidden" name="list_number" value="{{ election_list.list_number }}">
+                <input type="hidden" name="candidate_sequence" value="{{ row.candidate.sequence_number }}">
+                <input
+                  type="number"
+                  name="votes"
+                  min="0"
+                  value="{{ row.votes }}"
+                  class="w-24 rounded-md border-slate-300 focus:ring-indigo-500 focus:border-indigo-500 text-center"
+                />
+                <button type="submit" class="hidden">تحديث</button>
+              </form>
+            </td>
+          </tr>
+          {% empty %}
+          <tr>
+            <td colspan="3" class="py-4 text-center text-slate-400">لم يتم إدخال مرشحين بعد.</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="p-3 border border-dashed border-slate-300 rounded-2xl bg-slate-50">
+      <form
+        id="candidate-form-{{ election_list.list_number }}"
+        class="auto-save-form grid gap-3 md:grid-cols-[120px_1fr_120px] items-center"
+        data-enter-field="votes"
+        data-form-type="candidate-new"
+        data-list-number="{{ election_list.list_number }}"
+        hx-post="{% url 'candidate-result-save' %}"
+        hx-target="#list-panel-{{ election_list.list_number }}"
+        hx-swap="outerHTML"
+      >
+        <input type="hidden" name="station_code" value="{{ station|station_code }}">
+        <input type="hidden" name="list_number" value="{{ election_list.list_number }}">
+        <div>
+          <label class="text-xs text-slate-500 block mb-1">رقم المرشح</label>
+            <input
+              type="number"
+              name="candidate_sequence"
+              min="1"
+              value="{{ preview_sequence }}"
+              class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500"
+              placeholder="مثال: 1"
+              data-role="candidate-sequence"
+              hx-post="{% url 'candidate-preview' %}"
+              hx-trigger="change"
+              hx-target="#list-panel-{{ election_list.list_number }}"
+              hx-swap="outerHTML"
+              hx-include="#candidate-form-{{ election_list.list_number }} input"
+            />
+        </div>
+            <div>
+              <p class="text-xs text-slate-500 mb-1">اسم المرشح</p>
+              {% if preview_candidate %}
+              <p class="text-sm font-semibold text-slate-900">{{ preview_candidate.full_name }}</p>
+              {% elif preview_error %}
+              <p class="text-sm text-rose-600">{{ preview_error }}</p>
+              {% else %}
+              <p class="text-xs text-slate-400">سيظهر الاسم بعد إدخال الرقم.</p>
+              {% endif %}
+            </div>
+            <div>
+              <label class="text-xs text-slate-500 block mb-1">الأصوات</label>
+          <input
+            type="number"
+            name="votes"
+            min="0"
+            value="{{ draft_candidate_votes }}"
+            class="w-full rounded-lg border-slate-300 focus:ring-indigo-500 focus:border-indigo-500"
+            placeholder="0"
+          />
+        </div>
+        <button type="submit" class="hidden">رفع المرشح</button>
+        <p class="text-xs text-slate-400 md:col-span-4">بعد إدخال الأصوات اضغط Enter لإضافة المرشح، وسيُضاف صف جديد تلقائياً.</p>
+      </form>
+    </div>
+  </div>
+
+  {% if status_message %}
+  <p class="text-sm text-emerald-600">{{ status_message }}</p>
+  {% endif %}
+</div>
+{% endif %}
